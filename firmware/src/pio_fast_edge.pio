@@ -1,0 +1,25 @@
+.program pio_fast_edge
+
+; 高速DIモード: 1ch = 1 SM。JMP PIN = 受け持ちのピン。
+; X は 0 から始め、2サイクルのループの先頭で1減らしてからピンを見る（tick k で X = !k、
+; 100MHz で 1 tick = 20ns）。jmp x-- の分岐先は次の命令なので、X が 0 で分岐しなくても同じ動き。
+; 変化を見つけたら X を積む（autopush 32bit）。変化の経路は6サイクルで X を1回しか減らさないので、
+; 記録1回ごとに X が2 tick遅れる。CPU は 変化番号 n（DMA転送数）から tick = !X + 2n で戻す
+; （replyzer_protocol::tick::fast_edge_tick32。PC 上のサイクルモデルで確認済み）。
+; 開始: CPU が X=0 にして、ピンが Low なら wait_rise、High なら wait_fall へ jmp する。
+
+fall:
+    in x, 32 [2]          ; 3サイクル（wait_fall, wf2, jmp fall と合わせて6）
+.wrap_target
+public wait_rise:
+    jmp x-- wr2
+wr2:
+    jmp pin rise          ; High になった → rise。Low のままなら wrap で wait_rise
+.wrap
+rise:
+    in x, 32 [3]          ; 4サイクル（wait_rise, wr2 と合わせて6）
+public wait_fall:
+    jmp x-- wf2
+wf2:
+    jmp pin wait_fall     ; High のまま
+    jmp fall

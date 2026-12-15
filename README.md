@@ -1,0 +1,96 @@
+# Shrike Analyzer
+
+[Shrike Lite](https://github.com/vicharak-in/shrike)（RP2040 + Renesas SLG47910 FPGA）を、低価格の
+ミックスドシグナル計測器にするためのファームウェア、FPGA の設計、キャリア基板です。見るだけでなく、
+入力に**応答**もできます。トリガ → アクションのルールをデバイスの中で動かし、入力の変化から決まった時間の
+後に、デジタル出力、アナログ出力、UART / SPI / I2C の電文を出します。
+
+PC のソフトは **[Replyzer](https://github.com/gear2nd-droid/replyzer)** です。
+
+## 中身
+
+| 場所 | 内容 |
+|---|---|
+| `firmware/` | RP2040 のファームウェア（Rust、RTIC）。100 MHz の時間基準、USB CDC、PIO での取得と出力、トリガエンジン、sigrok-pico 互換モード。FPGA のビットストリームを内蔵しています。 |
+| `fpga/` | SLG47910 の設計（Verilog、ForgeFPGA Workshop のプロジェクト）。2ch の ΔΣ DAC と、コンパレータを使った ΔΣ ADC を SPI のフレームでつなぎます。Icarus Verilog での協調シミュレーション（`fpga/sim/`）もあります。 |
+| `hardware/ShrikeLite_Analog_2ch/` | KiCad のキャリア基板（91 × 55 mm、2 層、手はんだできる部品）。回路図、基板、部品表、ガーバー、生成スクリプト、設計レビュー、立ち上げ手順。 |
+| `docs/` | 試験用 CLI を使った立ち上げ・試験の手順。 |
+
+## 仕様（目標）
+
+- デジタル：入力 8ch（3.3 V 専用）、出力 8ch。高速 DI モードでは入力 8ch を 20 ns 単位で取ります。
+- アナログ：入力 2ch、出力 2ch、0〜3.3 V、10 kS/s（コンパレータを使った ΔΣ ADC、バッファ付きの PDM DAC）。
+- 動作モード：次の節を見てください。
+
+## 動作モード
+
+キャリア基板の 2 極 DIP スイッチ SW1 で切り替えます（SW1-1 = MODE0 = GPIO5、SW1-2 = MODE1 =
+GPIO6）。スイッチは起動時に 1 回だけ読むので、切り替えたら USB を挿し直してください。キャリア基板なしの
+Shrike Lite では、GPIO5 / GPIO6 を GND につなぐと ON、開放で OFF です（内蔵プルアップ）。
+
+| MODE0 | MODE1 | モード | 使うソフト | 機能 |
+|---|---|---|---|---|
+| OFF | OFF | 全機能 | Replyzer | DI 8ch、DO 8ch、AD 2ch、DA 2ch、トリガ → アクション |
+| ON | OFF | 高速 DI | Replyzer | DI 8ch を 50 MHz（20 ns 単位）で取ります。DO・AD・DA・トリガは使えません |
+| OFF | ON | sigrok 互換 | PulseView、sigrok-cli | DI 8ch（最高 10 MHz）+ AD 2ch |
+| ON | ON | sigrok 互換・高速 DI | PulseView、sigrok-cli | DI 8ch（最高 50 MHz） |
+
+sigrok 互換モードでは、ドライバ「RaspberryPI PICO」とシリアルポートを選んで接続します。
+raspberrypi-pico ドライバの入った新しい PulseView / sigrok-cli が必要です（0.4.2 / 0.7.2 には
+ありません）。このモードでは Replyzer は使えません。
+
+## ビルド
+
+ファームウェア（`thumbv6m-none-eabi`。書き込みは `probe-rs`。Replyzer から USB で更新することもできます）：
+
+```sh
+cd firmware
+cargo build --release
+cargo run --release      # デバッグプローブを使う場合
+```
+
+ファームウェアは、Replyzer のリポジトリにある `replyzer-protocol` を使います。
+
+### FPGA のビットストリーム
+
+ファームウェアはビルドのときに FPGA のビットストリームを取り込みます
+（`firmware/src/shrike.rs` の `include_bytes!("../data/FPGA_bitstream_MCU.bin")`）。そのため
+**`firmware/data/FPGA_bitstream_MCU.bin` がないとファームウェアをビルドできません**。ビルド済みのものを
+同梱しています。その I/O ピンの割り当ては**キャリア基板 rev0.7 用**です。ほかの版の基板を使う場合や、
+RTL を変えた場合は作り直してください。
+
+1. `fpga/shrike_analyzer_fpga/shrike_analyzer_fpga.ffpga` を ForgeFPGA Workshop で開きます。
+2. I/O Planner で、I/O ピンを次のように割り当てます。割り当てていないポートはツールが適当なピンに置くので、
+   アナログの 6 ポートがすべて `fpga/shrike_analyzer_fpga/ffpga/build/io_spec_in.txt` に出ていることを
+   確認してください。F17/F18（GPIO17/18 の I/O セル）は RP2040 の DO0/DO1 とつながっているので、
+   何も割り当てないでください。
+
+   | RTL のポート | I/O Planner での選択 |
+   |---|---|
+   | `dac0_out` / `dac0_out_en` | GPIO9 (PIN 24) |
+   | `dac1_out` / `dac1_out_en` | GPIO8 (PIN 23) |
+   | `adc0_feedback` / `adc0_feedback_en` | GPIO11 (PIN 2) |
+   | `adc0_cmp` | GPIO10 (PIN 1) |
+   | `adc1_cmp` | GPIO13 (PIN 4) |
+   | `adc1_feedback` / `adc1_feedback_en` | GPIO12 (PIN 3) |
+
+3. 論理合成してビットストリームを作ります。出力先は
+   `fpga/shrike_analyzer_fpga/ffpga/build/bitstream/FPGA_bitstream_MCU.bin` です。
+4. そのファイルを `firmware/data/FPGA_bitstream_MCU.bin` にコピーし（`firmware/data/` がなければ作る）、
+   ファームウェアをビルドし直します。
+
+基板のファイルは `hardware/ShrikeLite_Analog_2ch/tools/` のスクリプトで作り直せます（そのフォルダの
+README を見てください）。
+
+## ライセンス
+
+| 部分 | ライセンス |
+|---|---|
+| `firmware/`、`fpga/` | MIT OR Apache-2.0 |
+| `hardware/` | CERN-OHL-S-2.0 |
+| `docs/` | CC-BY-SA-4.0 |
+
+詳細と、第三者の素材については [LICENSE.md](LICENSE.md) を見てください。
+
+「Shrike」と「Shrike Lite」は Vicharak Computers Pvt. Ltd. の製品名で、このプロジェクトが使う
+モジュールの名前として書いています。このプロジェクトは Vicharak とは関係ありません。

@@ -1,0 +1,65 @@
+
+[package]
+edition = "2024"
+name = "dual_core"
+version = "0.1.0"
+license = "MIT OR Apache-2.0"
+
+[build-dependencies]
+regex = "1.11.0"
+
+[dependencies]
+# inline-asm: nop / cpsid / cpsie etc. are inlined. Without it they are calls to functions in flash,
+# which code placed in RAM also made (and stalled on the XIP cache shared with core1).
+cortex-m = { version = "0.7", features = ["inline-asm"] }
+cortex-m-rt = "0.7"
+embedded-hal = "1.0.0"
+defmt = "1"
+defmt-rtt = "1"
+
+
+# add dependencies
+rp2040-boot2 = "0.3"
+portable-atomic = { version = "1.11", features = ["critical-section"] }
+panic-halt = "0.2"
+rp2040-monotonic = "1.3"
+systick-monotonic = "1"
+static_cell = "2"
+pio = "0.2"
+pio-proc = "0.2"
+
+# USB CDC + PC protocol
+usb-device = "0.3"
+usbd-serial = "0.2"
+replyzer-protocol = { git = "https://github.com/gear2nd-droid/replyzer", branch = "main" }
+
+# littleFS
+littlefs2-pure = { git = "https://github.com/ixmatus/littlefs2-pure", tag = "v1.4.0", default-features = false }
+rp2040-flash = "0.6.0"
+
+
+# RTIC from upstream master (unreleased), pinned to the commit the former local copy was taken from
+[dependencies.rtic]
+git = "https://github.com/rtic-rs/rtic"
+rev = "1b49d0d3b5000e2b7f05101396fb21ff9f284552"
+version = "2.0.0"
+features = ["thumbv6-backend"]
+
+[dependencies.rtic-monotonics]
+git = "https://github.com/rtic-rs/rtic"
+rev = "1b49d0d3b5000e2b7f05101396fb21ff9f284552"
+version = "2.0.0"
+features = ["rp2040", "cortex-m-systick"]
+
+[target.'cfg( target_arch = "riscv32" )'.dependencies]
+panic-halt = { version = "1.0.0" }
+
+[target.thumbv6m-none-eabi.dependencies]
+rp2040-boot2 = "0.3"
+rp2040-hal = { version = "0.11", features = ["rt", "critical-section-impl"] }
+
+[target.riscv32imac-unknown-none-elf.dependencies]
+rp235x-hal = { version = "0.3", features = ["rt", "critical-section-impl"] }
+
+[target."thumbv8m.main-none-eabihf".dependencies]
+rp235x-hal = { version = "0.3", features = ["rt", "critical-section-impl"] }

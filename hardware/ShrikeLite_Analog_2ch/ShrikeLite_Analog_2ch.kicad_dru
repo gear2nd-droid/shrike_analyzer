@@ -1,0 +1,7 @@
+(version 1)
+
+# J3/J4: the signal row is on the board-edge side, so the signal tracks pass between
+# the GND pins. One thermal spoke per layer is accepted on these headers.
+(rule "header GND thermal spokes"
+	(condition "A.memberOfFootprint('J3') || A.memberOfFootprint('J4')")
+	(constraint min_resolved_spokes 1))

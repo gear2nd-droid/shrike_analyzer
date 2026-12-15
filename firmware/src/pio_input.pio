@@ -1,0 +1,36 @@
+.program pio_input
+
+.wrap_target
+public entry:
+loop_a:
+    jmp x--, tick_a
+
+tick_a:
+    mov isr, ~x
+    mov osr, pins [3]
+    out x, 8
+    jmp x!=y, changed_a
+
+    mov x, ~isr
+    jmp loop_a
+
+changed_a:
+    mov y, ~isr
+    in x, 8
+
+loop_b:
+    jmp y--, tick_b
+
+tick_b:
+    mov isr, ~y
+    mov osr, pins [3]
+    out y, 8
+    jmp x!=y, changed_b
+
+    mov y, ~isr
+    jmp loop_b
+
+changed_b:
+    mov x, ~isr
+    in y, 8
+.wrap

@@ -1,0 +1,8 @@
+{
+  // The firmware is the only Rust project here; its target (thumbv6m) comes from
+  // firmware/.cargo/config.toml. For debugging/flashing with the Pico extension, open firmware/.
+  "rust-analyzer.linkedProjects": [
+    "firmware/Cargo.toml"
+  ],
+  "rust-analyzer.check.allTargets": false
+}

@@ -1,0 +1,40 @@
+.program pio_output
+
+; DO 8ch（GPIO14〜21）イベント出力。1 tick = 10 命令（全経路で同じ）。
+; X   = ~tick（32bit、1 tickごとに1減算。入力PIOと同時スタートで同じ時刻）
+; Y   = ~予定tick（イベント保持中）
+; ISR = 予定GPIO状態
+; FIFO 1イベント = 2ワード: [~tick32] [levels | dirs << 8]（replyzer_protocol::seq::do_word）
+; 次のイベントの取り込みに2 tick かかるので、イベントの間隔は2 tick以上。
+; STATUS = TX FIFO が2ワード未満なら全1（EXECCTRL: STATUS_SEL=TX, STATUS_N=2）
+; イベントが無い間もカウンタは止まらない。
+
+public wait_loop:
+    mov y, status           ; 1
+    jmp !y load             ; 2
+    nop [4]                 ; 3-7
+    jmp x-- w_next          ; 8
+w_next:
+    jmp wait_loop [1]       ; 9-10
+
+load:
+    pull noblock            ; 3
+    mov y, osr              ; 4
+    pull noblock            ; 5
+    mov isr, osr            ; 6
+    jmp x-- run_loop [3]    ; 7-10
+
+run_loop:
+    jmp x!=y r_wait         ; 1
+    mov pins, isr           ; 2  予定tickに到達: 出力（下位8bit = レベル）
+    out null, 8             ; 3  OSR の bit8-15 = ピンの向き（オープンドレインは Low のときだけ駆動）
+    out pindirs, 8          ; 4
+    jmp x-- e_next          ; 5
+e_next:
+    jmp wait_loop [4]       ; 6-10
+
+r_wait:
+    nop [6]                 ; 2-8
+    jmp x-- r_next          ; 9
+r_next:
+    jmp run_loop            ; 10

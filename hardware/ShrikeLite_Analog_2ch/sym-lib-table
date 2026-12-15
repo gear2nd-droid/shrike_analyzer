@@ -1,0 +1,4 @@
+(sym_lib_table
+	(version 7)
+	(lib (name "ShrikeAnalog")(type "KiCad")(uri "${KIPRJMOD}/lib/ShrikeAnalog.kicad_sym")(options "")(descr "ShrikeLite project symbols"))
+)

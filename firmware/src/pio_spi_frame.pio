@@ -1,0 +1,26 @@
+.program spi_frame
+.side_set 1
+
+; FPGAとのアナログSPIフレーム（64bit、mode 0、MSB first）を定周期で出し続ける。
+; PIO1 SM1、clkdiv 2（50MHz）。1フレーム = 1000 SMサイクル = 2000 sysclk = 20µs。
+; ピン: set = CS(GPIO1) / side-set = SCK(GPIO2) / out = MOSI(GPIO3) / in = MISO(GPIO0)
+; autopull/autopush 32bit、左シフト。1フレームで送受信とも2ワード（DMAで供給・回収）。
+; SCK 5MHz: Low 5 / High 5 サイクル。MISOはHigh期間の終わりで読む（FPGAの同期遅れ対策）。
+
+.wrap_target
+    set pins, 0         side 0          ; 1      CS Low
+    set y, 1            side 0          ; 2      2ワード
+word:
+    set x, 31           side 0          ; 1/word
+bit:
+    out pins, 1         side 0 [4]      ; 5 Low  MOSI更新
+    nop                 side 1 [2]      ; 3 High
+    in pins, 1          side 1          ; 1 High MISO取り込み
+    jmp x-- bit         side 1          ; 1 High → 10/bit
+    jmp y-- word        side 0          ; 1/word
+    set pins, 1         side 0          ; 1      CS High
+    set x, 21           side 0          ; 1
+idle:
+    jmp x-- idle        side 0 [15]     ; 22 x 16 = 352
+.wrap
+; 合計: 2 + 2 x (1 + 320 + 1) + 2 + 352 = 1000
