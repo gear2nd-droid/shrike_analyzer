@@ -13,6 +13,11 @@ after an input changes, drive digital outputs, analog outputs, or UART / SPI / I
 
 The PC software is **[Replyzer](https://github.com/gear2nd-droid/replyzer)**.
 
+### Videos
+
+- [Digital + Analog I/O Multi-Instrument | Replyzer app walkthrough](https://www.youtube.com/watch?v=Q_4f2zlK-og)
+- [Just ask an AI to measure and control | Shrike Analyzer Kit, a hand-soldered multi-instrument](https://www.youtube.com/watch?v=KeZFhXtUkT0)
+
 ### Contents
 
 | Location | Contents |
@@ -113,6 +118,11 @@ name of the module this project uses. This project is not affiliated with Vichar
 後に、デジタル出力、アナログ出力、UART / SPI / I2C の電文を出します。
 
 PC のソフトは **[Replyzer](https://github.com/gear2nd-droid/replyzer)** です。
+
+### 動画
+
+- [デジタル×アナログ 入出力マルチ計測器｜PCアプリ Replyzer 操作ガイド](https://www.youtube.com/watch?v=L8s_fqruWTE)
+- [AIに日本語で頼むだけで計測と制御｜手はんだで作るマルチ計測器「Shrike Analyzer キット」](https://www.youtube.com/watch?v=nj7uXMEer6Y)
 
 ### 中身
 
